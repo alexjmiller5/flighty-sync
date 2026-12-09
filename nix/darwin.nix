@@ -33,7 +33,13 @@ let
   cfg = config.services.flighty-sync; 
   venv = self.packages.${pkgs.stdenv.hostPlatform.system}.default;
 
-  runner = import ./runner.nix { inherit pkgs lib cfg venv; };
+  heartbeatCommand = cfg.credentialCommands.FLIGHTY_SYNC_HEALTHCHECK_URL or [ ];
+  runner = import ./runner.nix {
+    inherit pkgs lib venv;
+    cfg = cfg // {
+      credentialCommands = builtins.removeAttrs cfg.credentialCommands [ "FLIGHTY_SYNC_HEALTHCHECK_URL" ];
+    };
+  };
 
   # The .app bundle: a tiny Mach-O exec that hands off to the runner. Built
   # unsigned in the store; activation copies it to a stable path and codesigns it.
@@ -95,7 +101,7 @@ in
     credentialCommands = lib.mkOption {
       type = lib.types.attrsOf (lib.types.listOf lib.types.str);
       default = { };
-      description = "Environment variable names mapped to commands returning caller credentials. Commands must exit successfully. No provider or vault knowledge belongs in the job.";
+      description = "Environment variable names mapped to commands returning caller credentials. The optional FLIGHTY_SYNC_HEALTHCHECK_URL supplier runs only after a verified scheduled mirror. Other commands must exit successfully before the job starts.";
     };
 
     bundleId = lib.mkOption {
@@ -172,6 +178,9 @@ in
       serviceConfig = {
         Label = "org.flighty-sync"; 
         ProgramArguments = [ appExe "run" ];
+        EnvironmentVariables = lib.optionalAttrs (heartbeatCommand != [ ]) {
+          FLIGHTY_SYNC_HEALTHCHECK_URL_COMMAND = builtins.toJSON heartbeatCommand;
+        };
         # launchd's default CWD is "/" (read-only); anything writing CWD-relative
         # paths (e.g. seleniumbase downloads) needs a writable working dir.
         WorkingDirectory = cfg.stateDir;

@@ -249,3 +249,22 @@ def test_retained_file_mismatch_fails():
     original.close()
     with pytest.raises(SyncError, match="readback"):
         sync_flights(hub, [row()], table="flights", prefix="raw/flighty/")
+
+
+def test_no_change_requires_current_destination_readback():
+    service = Service()
+    service.rows["flight"] = stored("flight", travel_status="confirmed")
+    pull_count = 0
+
+    def raced(request):
+        nonlocal pull_count
+        if request.url.path == "/v1/rows/pull":
+            pull_count += 1
+            if pull_count == 2:
+                service.rows["flight"]["deleted_at"] = "2026-12-08T00:00:00.000Z"
+        return service.handle(request)
+
+    hub = Hub("https://example.test", "fixture", transport=httpx.MockTransport(raced))
+    with pytest.raises(SyncError, match="Destination readback mismatch"):
+        sync_flights(hub, [row()], table="flights", prefix="raw/flighty/", complete=True)
+    assert not any(c[1].endswith(("/insert", "/patch", "/push")) for c in service.calls)

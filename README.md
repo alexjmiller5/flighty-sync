@@ -14,6 +14,15 @@ Add this flake as an input, following your `nixpkgs`, and import
 `enable = true; user = <login user>;`. It installs `flighty-sync`, a signed
 `FlightySync.app`, and a nightly user LaunchAgent at 03:30 local time. `hour`,
 `minute`, `stateDir`, `appInstallPath`, and `credentialCommands` are configurable.
+
+Optional monitoring uses `credentialCommands.FLIGHTY_SYNC_HEALTHCHECK_URL`.
+Set it to the argv of a secure supplier for this job's private HTTPS heartbeat
+URL. Keep the URL out of Nix and command arguments. The launchd job sends an
+empty POST only after verifying the retained archive and mirror readback of
+a complete local snapshot, even when no rows changed. Partial local snapshots
+still reconcile without deletion and do not ping. This check measures the
+local mirror cycle. It cannot verify CloudKit freshness. Direct CLI runs do
+not receive the supplier from the module.
 The package runs from the Nix store, never a working checkout.
 
 Declare Flighty separately through nix-darwin `homebrew.masApps` using its App

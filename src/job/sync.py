@@ -174,6 +174,10 @@ def sync_flights(hub, rows, *, table, prefix, complete=False, max_missing=0.25):
             expected[row["id"]] = changes
         else:
             counts["unchanged"] += 1
+            expected[row["id"]] = {
+                "deleted_at": None,
+                **{k: v for k, v in row.items() if k != "travel_status"},
+            }
     for identifier in absent:
         old = existing[identifier]
         if complete:

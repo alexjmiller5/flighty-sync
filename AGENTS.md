@@ -31,6 +31,11 @@ main, never on import. Use just run, test, check, fmt and logs. Write behavior t
 before implementation. The credential runner has a Nix integration check in
 tests/runner.nix; it executes credential-free, successful and failed-command cases.
 
+The optional `credentialCommands.FLIGHTY_SYNC_HEALTHCHECK_URL` supplier is
+passed only to the scheduled launchd job and runs after a complete verified
+mirror. It supplies one private endpoint. Failure leaves the mirror result
+intact and logs the error type without the URL.
+
 
 ## Data contract
 

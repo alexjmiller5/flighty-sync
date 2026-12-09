@@ -8,6 +8,9 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
+
+import httpx
 
 from job.config import Settings, load_settings, save_json, state_dir
 from job.credentials import account, delete_token, read_token, store_token
@@ -38,6 +41,35 @@ def check_session(hub, settings):
         raise SyncError(
             "The service does not advertise the required file and conditional-patch APIs."
         )
+
+
+def ping_heartbeat(command):
+    try:
+        argv = json.loads(command)
+        if not isinstance(argv, list) or not argv or any(not isinstance(a, str) for a in argv):
+            raise ValueError("Expected a heartbeat URL supplier argument array")
+        endpoint = subprocess.run(
+            argv, capture_output=True, text=True, check=True, timeout=5
+        ).stdout.strip()
+        parts = urlsplit(endpoint)
+        if (
+            parts.scheme != "https"
+            or not parts.hostname
+            or parts.username is not None
+            or parts.password is not None
+            or parts.query
+            or parts.fragment
+        ):
+            raise ValueError("Expected a private HTTPS heartbeat URL")
+        httpx.post(endpoint, timeout=5, follow_redirects=False).raise_for_status()
+    except (
+        ValueError,
+        OSError,
+        subprocess.SubprocessError,
+        httpx.HTTPError,
+        httpx.InvalidURL,
+    ) as exc:
+        print(f"Heartbeat ping failed: {type(exc).__name__}", file=sys.stderr)
 
 
 def main(argv=None):
@@ -201,8 +233,11 @@ def main(argv=None):
             )
         finally:
             hub.close()
-        result.update(state="success", freshness="local_cache_only")
+        result.update(state="success", freshness="local_cache_only", source_complete=rows.complete)
         save_json(state / "status.json", result)
+        heartbeat_command = os.environ.get("FLIGHTY_SYNC_HEALTHCHECK_URL_COMMAND")
+        if rows.complete and heartbeat_command:
+            ping_heartbeat(heartbeat_command)
         print(json.dumps(result))
         return 0
     except Exception as exc:
