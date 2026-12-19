@@ -70,6 +70,7 @@ let
   appExe = "${cfg.appInstallPath}/Contents/MacOS/${cfg.appName}";
 in
 {
+  imports = [ ./manual-steps.nix ];
   options.services.flighty-sync = {
     enable = lib.mkEnableOption "the Flighty Sync scheduled job";
 
