@@ -182,8 +182,7 @@ in
         # Changes with the app, so the plist changes too and the switch reloads the
         # agent; that makes macOS re-register the new signature before the next
         # launch instead of killing it with a Launch Constraint Violation.
-        EnvironmentVariables.APP_BUNDLE_SOURCE = "${appBundle}";
-        EnvironmentVariables = lib.optionalAttrs (heartbeatCommand != [ ]) {
+        EnvironmentVariables = { APP_BUNDLE_SOURCE = "${appBundle}"; } // lib.optionalAttrs (heartbeatCommand != [ ]) {
           FLIGHTY_SYNC_HEALTHCHECK_URL_COMMAND = builtins.toJSON heartbeatCommand;
         };
         # launchd's default CWD is "/" (read-only); anything writing CWD-relative
