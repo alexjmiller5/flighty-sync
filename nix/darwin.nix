@@ -168,15 +168,10 @@ in
 
       # 3. Install the .app to its stable path and sign it with the stable cert.
       echo "installing ${cfg.appInstallPath}..."
-      # Sign a staged copy, then copy it into place as fresh files: a binary
-      # changed after it was copied keeps a stale cached signature, and its
-      # first launch dies with OS_REASON_CODESIGNING.
-      /bin/rm -rf ${lib.escapeShellArg "${cfg.appInstallPath}.new"}
-      /bin/cp -R ${appBundle} ${lib.escapeShellArg "${cfg.appInstallPath}.new"}
-      /bin/chmod -R u+w ${lib.escapeShellArg "${cfg.appInstallPath}.new"}
-      /usr/bin/codesign --force --sign ${lib.escapeShellArg cfg.signingIdentity} ${lib.escapeShellArg "${cfg.appInstallPath}.new"}
       /bin/rm -rf ${lib.escapeShellArg cfg.appInstallPath}
-      /bin/mv ${lib.escapeShellArg "${cfg.appInstallPath}.new"} ${lib.escapeShellArg cfg.appInstallPath}
+      /bin/cp -R ${appBundle} ${lib.escapeShellArg cfg.appInstallPath}
+      /bin/chmod -R u+w ${lib.escapeShellArg cfg.appInstallPath}
+      /usr/bin/codesign --force --sign ${lib.escapeShellArg cfg.signingIdentity} ${lib.escapeShellArg cfg.appInstallPath}
     '';
 
     launchd.user.agents.flighty-sync = {
@@ -184,6 +179,10 @@ in
       serviceConfig = {
         Label = "org.flighty-sync"; 
         ProgramArguments = [ appExe "run" ];
+        # Changes with the app, so the plist changes too and the switch reloads the
+        # agent; that makes macOS re-register the new signature before the next
+        # launch instead of killing it with a Launch Constraint Violation.
+        EnvironmentVariables.APP_BUNDLE_SOURCE = "${appBundle}";
         EnvironmentVariables = lib.optionalAttrs (heartbeatCommand != [ ]) {
           FLIGHTY_SYNC_HEALTHCHECK_URL_COMMAND = builtins.toJSON heartbeatCommand;
         };
